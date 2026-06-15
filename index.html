@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>חיזוי דירוג סרט</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      color: #222;
+      padding: 2rem 1rem;
+      min-height: 100vh;
+      background-image: url('background.png');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+    }
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(6px);
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.6);
+      padding: 2rem;
+    }
+    h1 { font-size: 22px; font-weight: 500; margin-bottom: 0.4rem; }
+    p.subtitle { font-size: 14px; color: #666; margin-bottom: 2rem; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 13px; color: #555; font-weight: 500; }
+    input, select { padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; width: 100%; background: rgba(255,255,255,0.9); }
+    input:focus { outline: none; border-color: #888; }
+    .hint { font-size: 11px; color: #999; }
+    .divider { grid-column: 1 / -1; border: none; border-top: 1px solid #eee; margin: 0.25rem 0; }
+    .section-title { grid-column: 1 / -1; font-size: 12px; font-weight: 500; color: #aaa; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.25rem; }
+    .btn { grid-column: 1 / -1; margin-top: 1rem; padding: 12px; background: #222; color: #fff; border: none; border-radius: 8px; font-size: 15px; cursor: pointer; font-weight: 500; }
+    .btn:hover { background: #444; }
+    .btn:disabled { background: #aaa; cursor: not-allowed; }
+    .result-box { grid-column: 1 / -1; margin-top: 1.5rem; padding: 1.25rem; border-radius: 10px; background: rgba(240,247,240,0.9); border: 1px solid #c3e0c3; display: none; }
+    .result-box.error { background: rgba(255,240,240,0.9); border-color: #f0c0c0; }
+    .result-label { font-size: 13px; color: #555; margin-bottom: 4px; }
+    .result-value { font-size: 28px; font-weight: 500; color: #2a7a2a; }
+    .result-box.error .result-value { font-size: 15px; color: #a00; }
+    .loading { display: none; font-size: 13px; color: #888; grid-column: 1/-1; margin-top: 0.5rem; text-align: center; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>חיזוי דירוג סרט</h1>
+  <p class="subtitle">הזן את פרטי הסרט לקבלת תחזית דירוג IMDb</p>
+
+  <div class="form-grid">
+    <p class="section-title">פרטי סרט בסיסיים</p>
+
+    <div class="form-group full">
+      <label for="tconst">מזהה IMDb (tconst)</label>
+      <input type="text" id="tconst" placeholder="לדוגמה: tt1234567">
+    </div>
+
+    <div class="form-group full">
+      <label for="primaryTitle">שם הסרט</label>
+      <input type="text" id="primaryTitle" placeholder="לדוגמה: The Dark Knight">
+    </div>
+
+    <div class="form-group">
+      <label for="startYear">שנת יציאה</label>
+      <input type="number" id="startYear" placeholder="לדוגמה: 2010" min="1895" max="2026">
+    </div>
+
+    <div class="form-group">
+      <label for="runtimeMinutes">משך הסרט (דקות)</label>
+      <input type="number" id="runtimeMinutes" placeholder="לדוגמה: 120" min="60" max="300">
+    </div>
+
+    <div class="form-group full">
+      <label for="genres">ז'אנרים</label>
+      <input type="text" id="genres" placeholder="לדוגמה: Action,Drama">
+      <span class="hint">הפרד בפסיק בין מספר ז'אנרים</span>
+    </div>
+
+    <hr class="divider">
+    <p class="section-title">מידע נוסף (אופציונלי)</p>
+
+    <div class="form-group">
+      <label for="Language">שפה</label>
+      <input type="text" id="Language" placeholder="לדוגמה: English">
+    </div>
+
+    <div class="form-group">
+      <label for="Country">מדינת הפקה</label>
+      <input type="text" id="Country" placeholder="לדוגמה: United States">
+    </div>
+
+    <div class="form-group">
+      <label for="budget">תקציב</label>
+      <input type="text" id="budget" placeholder="לדוגמה: 50000000">
+      <span class="hint">ריק = אין מידע על תקציב</span>
+    </div>
+
+    <div class="form-group">
+      <label for="lead_actors_ids">מזהי שחקנים ראשיים</label>
+      <input type="text" id="lead_actors_ids" placeholder='["nm0000138", "nm0000442"]'>
+      <span class="hint">בפורמט רשימת Python</span>
+    </div>
+
+    <button class="btn" onclick="predict()">חזה דירוג</button>
+    <p class="loading" id="loading">⏳ מעבד נתונים, אנא המתן...</p>
+
+    <div class="result-box" id="result-box">
+      <p class="result-label" id="result-label">דירוג חזוי</p>
+      <p class="result-value" id="result-value"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+async function predict() {
+  const btn = document.querySelector('.btn');
+  const loading = document.getElementById('loading');
+  const box = document.getElementById('result-box');
+  const val = document.getElementById('result-value');
+  const lbl = document.getElementById('result-label');
+
+  btn.disabled = true;
+  loading.style.display = 'block';
+  box.style.display = 'none';
+
+  const data = {
+    tconst:          document.getElementById('tconst').value.trim(),
+    primaryTitle:    document.getElementById('primaryTitle').value.trim(),
+    startYear:       document.getElementById('startYear').value,
+    runtimeMinutes:  document.getElementById('runtimeMinutes').value,
+    genres:          document.getElementById('genres').value.trim(),
+    Language:        document.getElementById('Language').value.trim() || null,
+    Country:         document.getElementById('Country').value.trim() || null,
+    budget:          document.getElementById('budget').value.trim() || null,
+    lead_actors_ids: document.getElementById('lead_actors_ids').value.trim() || null,
+  };
+
+  try {
+    const res = await fetch('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const json = await res.json();
+    box.style.display = 'block';
+    if (res.ok) {
+      box.className = 'result-box';
+      lbl.textContent = 'דירוג חזוי';
+      val.textContent = json.predicted_rating + ' / 10';
+    } else {
+      box.className = 'result-box error';
+      lbl.textContent = 'שגיאה';
+      val.textContent = json.error;
+    }
+  } catch (e) {
+    box.style.display = 'block';
+    box.className = 'result-box error';
+    lbl.textContent = 'שגיאה';
+    val.textContent = 'לא ניתן להתחבר לשרת';
+  } finally {
+    btn.disabled = false;
+    loading.style.display = 'none';
+  }
+}
+</script>
+</body>
+</html>
